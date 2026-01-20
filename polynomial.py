@@ -1,5 +1,7 @@
 import json
 import numpy as np
+import warnings
+import copy
 from ast import literal_eval
 from typedmapping import TypedMapping, TypedMappingMeta
 from formatting import pretty_json_string
@@ -434,58 +436,59 @@ class POPxfPolynomial(TypedMapping, metaclass=POPxfPolynomialMeta):
         """
         return json.loads(self.to_jstr())
     
-    # def evaluate(self, *args, **kwargs):
-    #     """
-    #     Evaluate the polynomial at given parameter values.
+    def evaluate(self, *args, **kwargs):
+         """
+         Evaluate the polynomial at given parameter values.
 
-    #     Parameters
-    #     ----------
-    #     *args : float
-    #         Parameter values in the order specified by `self.parameters`.
+         Parameters
+         ----------
+         *args : float
+             Parameter values in the order specified by `self.parameters`.
+      
+         **kwargs : float
+             Parameter values specified by name.
+       
+         Returns
+         -------
+         numpy.ndarray
+             Evaluated polynomial as a numpy array.
+       
+         """
+
+         if args and kwargs:
+             raise ValueError(
+               'Cannot specify both positional and keyword arguments when '
+               'evaluating polynomial.'
+             )
+
+         if args:
+             if len(args) != len(self.parameters):
+                 raise ValueError(
+                   f'Invalid number of positional arguments ({len(args)}): '
+                   f'must match number of parameters ({len(self.parameters)}).'
+                 )
+             param_values = dict(zip(self.parameters, args))
+         else:
+             param_values = kwargs
+         warnings.warn('The evaluate function is not completely finished. Proceed with caution')
+
+         result = np.zeros(self.length)
+         # unfinished
+         for key, coeff in self.items():
+             # assume real coefficients if no RI specifier given
+             if not self.is_RI(key[-1]):
+                 key = tuple(*key,'R'*len(key))
+
+             term_value = copy.deepcopy(coeff) #We do not want to modify coeff, so make a deep copy
+             for i, param in enumerate(key[:-1]):
+                 ri_flag = key[-1][i] if self.is_RI(key[-1]) else 'R'
+                 param_value = 1.0 if param=='' else  param_values.get(param, 0.0) #Need to ensure constants/terms of order below the max polynomial order are not inadvertently set to 1
+                 if ri_flag == 'I':
+                     param_value = 0.0  # Imaginary part is zero for real inputs
+                 term_value *= param_value
+             result += term_value
         
-    #     **kwargs : float
-    #         Parameter values specified by name.
-        
-    #     Returns
-    #     -------
-    #     numpy.ndarray
-    #         Evaluated polynomial as a numpy array.
-        
-    #     """
-
-    #     if args and kwargs:
-    #         raise ValueError(
-    #           'Cannot specify both positional and keyword arguments when '
-    #           'evaluating polynomial.'
-    #         )
-
-    #     if args:
-    #         if len(args) != len(self.parameters):
-    #             raise ValueError(
-    #               f'Invalid number of positional arguments ({len(args)}): '
-    #               f'must match number of parameters ({len(self.parameters)}).'
-    #             )
-    #         param_values = dict(zip(self.parameters, args))
-    #     else:
-    #         param_values = kwargs
-
-    #     result = np.zeros(self.length)
-    #     # unfinished
-    #     for key, coeff in self.items():
-    #         # assume real coefficients if no RI specifier given
-    #         if not self.is_RI(key[-1]):
-    #             key = tuple(*key,'R'*len(key))
-
-    #         term_value = coeff
-    #         for i, param in enumerate(key[:-1]):
-    #             ri_flag = key[-1][i] if self.is_RI(key[-1]) else 'R'
-    #             param_value = param_values.get(param, 0.0)
-    #             if ri_flag == 'I':
-    #                 param_value = 0.0  # Imaginary part is zero for real inputs
-    #             term_value *= param_value
-    #         result += term_value
-
-    #     return result
+         return result
     
 class POPxfPolynomialUncertainty(POPxfPolynomial):
     """
